@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1a2b">
+<title>雪地足迹 · 代码凝冬</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0b1a2b; font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none;
+  }
+  canvas { display: block; position: fixed; top: 0; left: 0; }
+  #panel {
+    position: fixed; right: 18px; bottom: 18px; z-index: 10; width: 220px; padding: 14px 16px;
+    background: rgba(20, 40, 65, 0.55); border: 1px solid rgba(180, 220, 255, 0.25);
+    border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: #dcecff; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    transition: transform 0.3s ease, opacity 0.3s ease;
+  }
+  #panel h3 { font-size: 13px; font-weight: 600; letter-spacing: 1px; margin-bottom: 12px; color: #bfe0ff; display: flex; align-items: center; gap: 6px; }
+  #panel h3::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #8fc9ff; box-shadow: 0 0 8px #8fc9ff; }
+  .row { margin-bottom: 12px; }
+  .row label { display: flex; justify-content: space-between; font-size: 12px; color: #9dc2e6; margin-bottom: 6px; }
+  .row label span { color: #cfe8ff; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; height: 4px; -webkit-appearance: none; appearance: none; background: linear-gradient(90deg, #4a7fb5, #8fc9ff); border-radius: 2px; outline: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #e8f4ff; border: 2px solid #8fc9ff; box-shadow: 0 0 8px rgba(143, 201, 255, 0.8); }
+  input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #e8f4ff; border: 2px solid #8fc9ff; box-shadow: 0 0 8px rgba(143, 201, 255, 0.8); }
+  .btn-row { display: flex; gap: 8px; margin-top: 4px; }
+  .btn { flex: 1; padding: 8px 0; font-size: 12px; letter-spacing: 0.5px; cursor: pointer; color: #cfe8ff; background: rgba(143, 201, 255, 0.12); border: 1px solid rgba(143, 201, 255, 0.35); border-radius: 8px; transition: all 0.2s; font-family: inherit; }
+  .btn:hover { background: rgba(143, 201, 255, 0.25); color: #fff; }
+  .btn:active { transform: scale(0.96); }
+  .btn.primary { background: rgba(143, 201, 255, 0.22); color: #fff; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  #hint { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); z-index: 10; color: rgba(210, 235, 255, 0.85); font-size: 13px; letter-spacing: 2px; text-align: center; pointer-events: none; text-shadow: 0 0 14px rgba(120, 190, 255, 0.6); animation: floatDown 3s ease-in-out infinite; white-space: nowrap; }
+  #hint b { color: #fff; font-weight: 600; }
+  @keyframes floatDown { 0%, 100% { opacity: 0.55; transform: translateX(-50%) translateY(0); } 50% { opacity: 1; transform: translateX(-50%) translateY(4px); } }
+  #toast { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%) translateY(10px); z-index: 30; padding: 10px 20px; background: rgba(20, 40, 65, 0.85); border: 1px solid rgba(180, 220, 255, 0.35); border-radius: 10px; color: #e8f4ff; font-size: 13px; opacity: 0; pointer-events: none; transition: all 0.3s ease; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toggleBtn { display: none; position: fixed; right: 14px; bottom: 14px; z-index: 11; width: 46px; height: 46px; border-radius: 50%; background: rgba(20, 40, 65, 0.7); border: 1px solid rgba(180, 220, 255, 0.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #cfe8ff; font-size: 20px; cursor: pointer; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
+  #toggleBtn:active { transform: scale(0.92); }
+  @media (max-width: 640px) {
+    #hint { top: calc(env(safe-area-inset-top, 0px) + 16px); font-size: 11px; letter-spacing: 1px; white-space: normal; width: 88%; }
+    #toggleBtn { display: flex; }
+    #panel { right: 10px; left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 72px); width: auto; padding: 12px 14px; border-radius: 16px; }
+    #panel.collapsed { transform: translateY(20px) scale(0.96); opacity: 0; pointer-events: none; }
+    #panel h3 { font-size: 12px; margin-bottom: 10px; }
+    .row { margin-bottom: 10px; }
+    .row label { font-size: 11px; margin-bottom: 5px; }
+    input[type="range"] { height: 6px; }
+    input[type="range"]::-webkit-slider-thumb { width: 20px; height: 20px; }
+    input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; }
+    .btn { padding: 10px 0; font-size: 13px; }
+    #toast { bottom: 160px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<canvas id="trailCanvas"></canvas>
+<canvas id="fxCanvas"></canvas>
+
+<div id="hint">移动 <b>留下足迹</b> · 点击 <b>扬起雪花</b></div>
+<div id="toast"></div>
+<button id="toggleBtn" aria-label="设置">⚙</button>
+
+<div id="panel">
+  <h3>雪地控制台</h3>
+  <div class="row">
+    <label>降雪量 <span id="snowVal">60</span></label>
+    <input type="range" id="snowRange" min="0" max="100" value="60">
+  </div>
+  <div class="row">
+    <label>复原速度 <span id="healVal">35</span></label>
+    <input type="range" id="healRange" min="5" max="100" value="35">
+  </div>
+  <div class="row">
+    <label>足迹粗细 <span id="sizeVal">22</span></label>
+    <input type="range" id="sizeRange" min="8" max="48" value="22">
+  </div>
+  <div class="btn-row">
+    <button class="btn" id="undoBtn" disabled>↶ 撤回</button>
+    <button class="btn primary" id="exportBtn">⬇ 导出图片</button>
+  </div>
+  <div class="btn-row" style="margin-top:8px;">
+    <button class="btn" id="resetBtn">重新铺雪</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const bgCanvas    = document.getElementById("bgCanvas");
+  const trailCanvas = document.getElementById("trailCanvas");
+  const fxCanvas    = document.getElementById("fxCanvas");
+  const bgCtx    = bgCanvas.getContext("2d");
+  const trailCtx = trailCanvas.getContext("2d");
+  const fxCtx    = fxCanvas.getContext("2d");
+
+  let W = 0, H = 0;
+  let DPR = Math.min(window.devicePixelRatio || 1, 2);
+  if (window.innerWidth <= 640) DPR = Math.min(DPR, 1.5);
+
+  const STORAGE_KEY = "snow_trail_strokes_v16";
+  const STROKE_WIDTH_LIMIT = 900;
+
+  let strokes = [];       
+  let currentStroke = null; 
+  let baseBrushSize = 22;   
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    [bgCanvas, trailCanvas, fxCanvas].forEach(function (c) {
+      c.width  = Math.floor(W * DPR);
+      c.height = Math.floor(H * DPR);
+      c.style.width  = W + "px";
+      c.style.height = H + "px";
+      c.getContext("2d").setTransform(DPR, 0, 0, DPR, 0, 0);
+    });
+    drawSnowGround();
+    initSnow();
+  }
+
+  const params = { snowCount: 60, healSpeed: 35, brushSize: 22 };
+
+  function drawSnowGround() {
+    const sky = bgCtx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0,    "#0a1626");
+    sky.addColorStop(0.45, "#132a45");
+    sky.addColorStop(1,    "#2a4a6b");
+    bgCtx.fillStyle = sky;
+    bgCtx.fillRect(0, 0, W, H);
+
+    bgCtx.fillStyle = "rgba(16, 34, 55, 0.9)";
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, H * 0.72);
+    for (let x = 0; x <= W; x += 40) {
+      const y = H * 0.72 - Math.sin(x * 0.004) * 40 - Math.sin(x * 0.011) * 18;
+      bgCtx.lineTo(x, y);
+    }
+    bgCtx.lineTo(W, H); bgCtx.lineTo(0, H); bgCtx.closePath(); bgCtx.fill();
+
+    const snow = bgCtx.createLinearGradient(0, H * 0.6, 0, H);
+    snow.addColorStop(0, "#d0e2f5"); 
+    snow.addColorStop(0.5, "#e0ecf8"); 
+    snow.addColorStop(1, "#eef5fd");
+    bgCtx.fillStyle = snow;
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, H * 0.68);
+    for (let x = 0; x <= W; x += 30) {
+      const y = H * 0.68 - Math.sin(x * 0.006 + 1.2) * 22 - Math.sin(x * 0.02) * 8;
+      bgCtx.lineTo(x, y);
+    }
+    bgCtx.lineTo(W, H); bgCtx.lineTo(0, H); bgCtx.closePath(); bgCtx.fill();
+
+    bgCtx.fillStyle = "rgba(160, 190, 220, 0.15)";
+    for (let i = 0; i < 600; i++) {
+      const x = Math.random() * W; const y = H * 0.65 + Math.random() * H * 0.35;
+      const r = Math.random() * 1.5 + 0.5;
+      bgCtx.beginPath(); bgCtx.arc(x, y, r, 0, Math.PI * 2); bgCtx.fill();
+    }
+  }
+
+  /* =========================================================
+     ★ 调整：边缘碎冰调暗，更加自然的雪地划痕 ★
+     ========================================================= */
+  let trailOff = document.createElement("canvas");
+  let trailOffCtx = trailOff.getContext("2d");
+  
+  let tempStrokeCanvas = document.createElement("canvas");
+  let tempStrokeCtx = tempStrokeCanvas.getContext("2d");
+
+  function syncTrailSize() {
+    trailOff.width  = Math.floor(W * DPR);
+    trailOff.height = Math.floor(H * DPR);
+    trailOffCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    tempStrokeCanvas.width  = Math.floor(W * DPR);
+    tempStrokeCanvas.height = Math.floor(H * DPR);
+    tempStrokeCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  function renderStrokeToCtx(ctx, stroke) {
+    const pts = stroke.points;
+    if (pts.length === 0) return;
+    const baseWidth = stroke.size;
+    const radius = baseWidth / 2;
+    
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // 1. 中心坑底
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+        const p = pts[i];
+        const prev = pts[i - 1];
+        const mx = (p.x + prev.x) / 2;
+        const my = (p.y + prev.y) / 2;
+        ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
+    }
+    if(pts.length > 1) {
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x, last.y);
+    }
+    ctx.strokeStyle = "#8EAAC9"; // 保持雪坑的实色
+    ctx.lineWidth = baseWidth;
+    ctx.stroke();
+
+    // 2. 边缘碎冰（调暗颜色，减少尺寸）
+    // ★ 颜色由纯白 #FFFFFF 改为微灰的浅雪蓝 #C5D8EC
+    ctx.fillStyle = "#C5D8EC"; 
+    
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (dist === 0) continue;
+        
+        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        const normalAngle = angle + Math.PI / 2; 
+
+        const steps = Math.floor(dist * 1.2); 
+        for (let j = 0; j < steps; j++) {
+            const t = j / steps;
+            const cx = p1.x + (p2.x - p1.x) * t;
+            const cy = p1.y + (p2.y - p1.y) * t;
+            
+            for (let side = -1; side <= 1; side += 2) {
+                // 略微调低密度，让边缘没那么扎眼
+                if (Math.random() > 0.5) continue; 
+                
+                // 减小突出边缘的距离，贴合更紧密
+                const offset = radius + (Math.random() * 1.5 - 0.2);
+                const nx = cx + Math.cos(normalAngle) * offset * side;
+                const ny = cy + Math.sin(normalAngle) * offset * side;
+
+                // 稍微缩小碎冰颗粒
+                const r = Math.random() * 1.2 + 0.3;
+                ctx.beginPath();
+                ctx.arc(nx, ny, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+  }
+
+  function bakeStroke(stroke) {
+    tempStrokeCtx.clearRect(0, 0, W, H);
+    renderStrokeToCtx(tempStrokeCtx, stroke);
+  }
+
+  function redrawTrail() {
+    trailOffCtx.clearRect(0, 0, W, H);
+    for (let i = 0; i < strokes.length; i++) {
+        bakeStroke(strokes[i]);
+        trailOffCtx.drawImage(tempStrokeCanvas, 0, 0, W, H);
+    }
+  }
+
+  function drawLiveStroke() {
+    if (!currentStroke) return;
+    bakeStroke(currentStroke);
+    trailCtx.clearRect(0, 0, W, H);
+    trailCtx.drawImage(trailOff, 0, 0, W, H);
+    trailCtx.drawImage(tempStrokeCanvas, 0, 0, W, H);
+  }
+
+  function healTrail() {
+    const erase = params.healSpeed / 100 * 0.012;
+    trailOffCtx.globalCompositeOperation = "destination-out";
+    trailOffCtx.fillStyle = "rgba(0, 0, 0, " + erase + ")";
+    trailOffCtx.fillRect(0, 0, W, H);
+    trailOffCtx.globalCompositeOperation = "source-over";
+  }
+
+  /* ========== 持久化 ========== */
+  function saveStrokes() {
+    try {
+      if (strokes.length > STROKE_WIDTH_LIMIT) strokes = strokes.slice(strokes.length - STROKE_WIDTH_LIMIT);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(strokes));
+    } catch (e) { console.warn("保存失败：", e); }
+  }
+  function loadStrokes() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (Array.isArray(data)) strokes = data.filter(s => s && s.points && Array.isArray(s.points));
+    } catch (e) { console.warn("读取失败：", e); }
+  }
+
+  /* ========== 飘雪 ========== */
+  let snowflakes = [];
+  function initSnow() {
+    snowflakes = [];
+    const maxCount = 220;
+    const count = Math.floor(params.snowCount / 100 * maxCount);
+    for (let i = 0; i < maxCount; i++) {
+      snowflakes.push({
+        x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.2 + 0.6,
+        vy: Math.random() * 0.8 + 0.3, vx: (Math.random() - 0.5) * 0.4,
+        phase: Math.random() * Math.PI * 2, active: i < count
+      });
+    }
+  }
+  function updateSnow() {
+    const maxCount = 220;
+    const target = Math.floor(params.snowCount / 100 * maxCount);
+    for (let i = 0; i < snowflakes.length; i++) {
+      const s = snowflakes[i];
+      s.active = i < target;
+      if (!s.active) continue;
+      s.phase += 0.01; s.x += s.vx + Math.sin(s.phase) * 0.3; s.y += s.vy;
+      if (s.y > H + 5) { s.y = -5; s.x = Math.random() * W; }
+      if (s.x < -5) s.x = W + 5;
+      if (s.x > W + 5) s.x = -5;
+    }
+  }
+  
+  function drawSnow() {
+    fxCtx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    for (let i = 0; i < snowflakes.length; i++) {
+      const s = snowflakes[i];
+      if (!s.active) continue;
+      fxCtx.beginPath(); fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); fxCtx.fill();
+    }
+  }
+
+  /* ========== 雪渣炸裂特效 ========== */
+  const particles = [];
+  function burst(x, y) {
+    const n = 18; 
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * Math.PI * 2; 
+      const spd = Math.random() * 4 + 1.5; 
+      particles.push({ 
+        x: x, y: y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - Math.random() * 2,
+        r: Math.random() * 2 + 0.8, life: 1, decay: Math.random() * 0.02 + 0.015
+      });
+    }
+  }
+  function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; 
+      p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.vx *= 0.94;
+      p.life -= p.decay;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+  function drawParticles() {
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i]; 
+      fxCtx.fillStyle = "rgba(200, 225, 255, " + Math.max(0, p.life) + ")";
+      fxCtx.beginPath(); fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2); fxCtx.fill();
+    }
+  }
+
+  /* ========== 交互 ========== */
+  let isPointerDown = false;
+  function getPos(e) {
+    if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    if (e.changedTouches && e.changedTouches.length) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+  function isOnPanel(target) { return target && target.closest && target.closest("#panel"); }
+  function isOnButton(target) { return target && target.closest && target.closest("#toggleBtn"); }
+
+  function startStroke(x, y) {
+    currentStroke = { size: baseBrushSize, points: [{ x: x, y: y }] };
+    burst(x, y); 
+  }
+  function extendStroke(x, y) {
+    if (!currentStroke) return;
+    const pts = currentStroke.points;
+    const last = pts[pts.length - 1];
+    const dist = Math.hypot(x - last.x, y - last.y);
+    if (dist < 2) return; 
+    pts.push({ x: x, y: y });
+  }
+  function endStroke() {
+    if (currentStroke && currentStroke.points.length > 0) {
+      strokes.push(currentStroke);
+      
+      bakeStroke(currentStroke);
+      trailOffCtx.drawImage(tempStrokeCanvas, 0, 0, W, H);
+
+      saveStrokes();
+      updateUndoBtn();
+    }
+    isPointerDown = false; currentStroke = null;
+  }
+
+  function onDown(e) {
+    if (isOnPanel(e.target) || isOnButton(e.target)) return;
+    isPointerDown = true;
+    const pos = getPos(e);
+    startStroke(pos.x, pos.y);
+    drawLiveStroke();
+  }
+  function onMove(e) {
+    if (!isPointerDown) return;
+    const pos = getPos(e);
+    extendStroke(pos.x, pos.y);
+    drawLiveStroke();
+  }
+  function onUp() {
+    if (!isPointerDown) return;
+    endStroke();
+  }
+
+  window.addEventListener("mousedown", onDown);
+  window.addEventListener("mousemove", onMove);
+  window.addEventListener("mouseup", onUp);
+  window.addEventListener("mouseleave", onUp);
+  window.addEventListener("touchstart", function (e) {
+    if (isOnPanel(e.target) || isOnButton(e.target)) return;
+    e.preventDefault(); onDown(e);
+  }, { passive: false });
+  window.addEventListener("touchmove", function (e) {
+    if (!isPointerDown) return;
+    e.preventDefault(); onMove(e);
+  }, { passive: false });
+  window.addEventListener("touchend", onUp);
+  window.addEventListener("touchcancel", onUp);
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
+
+  /* ========== 控制面板 ========== */
+  const snowRange = document.getElementById("snowRange");
+  const healRange = document.getElementById("healRange");
+  const sizeRange = document.getElementById("sizeRange");
+  const snowVal   = document.getElementById("snowVal");
+  const healVal   = document.getElementById("healVal");
+  const sizeVal   = document.getElementById("sizeVal");
+  const undoBtn   = document.getElementById("undoBtn");
+
+  snowRange.addEventListener("input", function () { params.snowCount = +this.value; snowVal.textContent = this.value; });
+  healRange.addEventListener("input", function () { params.healSpeed = +this.value; healVal.textContent = this.value; });
+  sizeRange.addEventListener("input", function () { params.brushSize = +this.value; baseBrushSize = +this.value; sizeVal.textContent = this.value; });
+  baseBrushSize = params.brushSize;
+
+  function updateUndoBtn() { undoBtn.disabled = strokes.length === 0; }
+  
+  undoBtn.addEventListener("click", function () {
+    if (strokes.length === 0) return;
+    strokes.pop(); 
+    redrawTrail();
+    saveStrokes(); updateUndoBtn(); showToast("已撤回一笔");
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    if (strokes.length === 0) { showToast("雪地已经很干净啦"); return; }
+    strokes = []; currentStroke = null;
+    trailOffCtx.clearRect(0, 0, W, H); 
+    trailCtx.clearRect(0, 0, W, H);
+    particles.length = 0; 
+    saveStrokes(); updateUndoBtn(); showToast("已重新铺雪");
+  });
+
+  /* ========== 导出图片 ========== */
+  document.getElementById("exportBtn").addEventListener("click", function () {
+    try {
+      const out = document.createElement("canvas");
+      out.width  = Math.floor(W * DPR); out.height = Math.floor(H * DPR);
+      const octx = out.getContext("2d");
+      octx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      octx.drawImage(bgCanvas, 0, 0, W, H);
+      octx.drawImage(trailCtx.canvas, 0, 0, W, H);
+      octx.drawImage(fxCanvas, 0, 0, W, H);
+
+      const url = out.toDataURL("image/png");
+      const a = document.createElement("a");
+      const ts = new Date(); const pad = n => String(n).padStart(2, "0");
+      const name = "雪地足迹_" + ts.getFullYear() + pad(ts.getMonth() + 1) + pad(ts.getDate()) + "_" + pad(ts.getHours()) + pad(ts.getMinutes()) + pad(ts.getSeconds()) + ".png";
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      showToast("图片已导出");
+    } catch (err) { console.error(err); showToast("导出失败，请重试"); }
+  });
+
+  /* ========== Toast ========== */
+  const toastEl = document.getElementById("toast");
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+  }
+
+  /* ========== 手机折叠面板 ========== */
+  const panel = document.getElementById("panel");
+  const toggleBtn = document.getElementById("toggleBtn");
+  const isMobile = function () { return window.matchMedia("(max-width: 640px)").matches; };
+  if (isMobile()) panel.classList.add("collapsed");
+  toggleBtn.addEventListener("click", function () { panel.classList.toggle("collapsed"); });
+  window.addEventListener("resize", function () {
+    if (isMobile()) { if (!panel.dataset.touched) panel.classList.add("collapsed"); }
+    else { panel.classList.remove("collapsed"); }
+  });
+
+  /* ========== 主循环 ========== */
+  function loop() {
+    healTrail();
+    if (!isPointerDown) {
+      trailCtx.clearRect(0, 0, W, H);
+      trailCtx.drawImage(trailOff, 0, 0, W, H);
+    }
+
+    fxCtx.clearRect(0, 0, W, H);
+    updateSnow(); drawSnow(); 
+    updateParticles(); drawParticles(); 
+    
+    requestAnimationFrame(loop);
+  }
+
+  /* ========== 启动 ========== */
+  function boot() {
+    resize(); syncTrailSize(); loadStrokes(); redrawTrail(); updateUndoBtn();
+    window.addEventListener("resize", function () {
+      resize(); syncTrailSize(); redrawTrail();
+    });
+    let rt = null;
+    window.addEventListener("orientationchange", function () {
+      clearTimeout(rt); rt = setTimeout(function () { resize(); syncTrailSize(); redrawTrail(); }, 300);
+    });
+    requestAnimationFrame(loop);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
